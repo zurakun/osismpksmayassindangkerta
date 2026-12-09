@@ -11,3 +11,4 @@ tsconfig.tsbuildinfo
 .wrangler/
 .dev.vars
 .dev.vars.*
+.env.local
