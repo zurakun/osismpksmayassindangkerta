@@ -1,0 +1,56 @@
+.viewport {
+  perspective: 1200px;
+}
+
+.kartu {
+  width: clamp(12rem, 17vw, 16rem);
+  aspect-ratio: 3 / 4;
+  transform-origin: center;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  transition:
+    transform 520ms var(--ease-out),
+    opacity 380ms ease,
+    box-shadow 300ms ease;
+}
+
+.kartu[data-aktif="true"] {
+  box-shadow: var(--elev-lift);
+}
+
+.kartu:focus-visible {
+  outline-offset: 4px;
+}
+
+.infoEnter {
+  animation: info-in 480ms var(--ease-out) both;
+}
+
+.infoExit {
+  animation: info-out 180ms ease-in both;
+}
+
+@keyframes info-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes info-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kartu {
+    transition: none;
+  }
+
+  .infoEnter,
+  .infoExit {
+    animation: none;
+  }
+}

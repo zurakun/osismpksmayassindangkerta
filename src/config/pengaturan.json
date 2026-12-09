@@ -1,0 +1,29 @@
+{
+  "_petunjuk": "Ubah nilai di file ini untuk mengganti repo media GitHub atau kredensial Firebase. Jangan taruh service account / private key di sini.",
+  "site": {
+    "nama": "OSIS & MPK SMA YAS Sindangkerta",
+    "url": "https://osismpksmayassin.web.id",
+    "instagram": "",
+    "tiktok": ""
+  },
+  "github": {
+    "owner": "zura-bot",
+    "repo": "minidatabase",
+    "branch": "main",
+    "folders": ["anggota", "berita", "dokumentasi", "dokumen", "post", "profil", "siswagg"],
+    "logo": {
+      "owner": "zura-bot",
+      "repo": "ZuraOppicial.github.io",
+      "ref": "00b74876079a1891cb0f666cfd6704d89ae6676d",
+      "path": "index/6fa69016-efe7-443b-87d0-8ca1ca2a18a1.png"
+    }
+  },
+  "firebase": {
+    "apiKey": "AIzaSyCRadho-t51fnIs6j5H0j_DhX3Mc1VkNHA",
+    "authDomain": "omyassin-3ff39.firebaseapp.com",
+    "projectId": "omyassin-3ff39",
+    "storageBucket": "omyassin-3ff39.firebasestorage.app",
+    "messagingSenderId": "341614182507",
+    "appId": "1:341614182507:web:09b0a85d64dd61287f712e"
+  }
+}

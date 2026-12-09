@@ -1,0 +1,13 @@
+node_modules
+.next
+.env.local
+.env*.local
+!.env.example
+next-env.d.ts
+tsconfig.tsbuildinfo
+.firebase/
+*.log
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*

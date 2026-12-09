@@ -1,0 +1,203 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function masuk() {
+      return request.auth != null;
+    }
+
+    function admin() {
+      return masuk() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Visi & misi: publik baca di homepage, hanya admin yang boleh tulis dari panel.
+    match /visi-misi/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    // Admin: hanya pemilik akun yang boleh cek status dirinya, daftar lengkap hanya admin.
+    match /admins/{uid} {
+      allow read: if masuk() && (request.auth.uid == uid || admin());
+      allow write: if admin();
+    }
+
+    // Kode undangan dan pengaturan lain hanya bisa dibaca admin.
+    match /settings/{dokumen} {
+      allow read, write: if admin();
+    }
+
+    // Profil anggota bisa dibaca publik lewat dokumen langsung (halaman ?u=username).
+    // Daftar semua anggota hanya untuk admin.
+    // Pembuatan profil wajib didahulu verifikasi kode undangan di membersPrivate.
+    match /members/{uid} {
+      allow get: if true;
+      allow list: if admin();
+      allow create: if masuk()
+        && request.auth.uid == uid
+        && (admin() || exists(/databases/$(database)/documents/membersPrivate/$(uid)))
+        && request.resource.data.keys().hasOnly(['nama', 'username', 'organisasi', 'role', 'bio', 'foto', 'verified', 'createdAt'])
+        && request.resource.data.nama is string
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && !request.resource.data.username.matches('^(admin|osis|mpk|guru|pengurus|resmi|osismpk)$')
+        && (!('organisasi' in request.resource.data)
+          || request.resource.data.organisasi.matches('^(OSIS|MPK)$'))
+        && (admin()
+          || (request.resource.data.get('verified', false) == false
+            && request.resource.data.get('role', '') == ''));
+      allow update: if admin()
+        || (masuk()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nama', 'bio', 'foto', 'username'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['username'])
+            || (request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+              && !request.resource.data.username.matches('^(admin|osis|mpk|guru|pengurus|resmi|osismpk)$'))));
+      allow delete: if admin();
+    }
+
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if admin();
+      allow create: if masuk()
+        && (admin() || exists(/databases/$(database)/documents/membersPrivate/$(request.auth.uid)))
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && !username.matches('^(admin|osis|mpk|guru|pengurus|resmi|osismpk)$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if admin() || (masuk() && resource.data.uid == request.auth.uid);
+      allow update: if admin();
+    }
+
+    // Kode undangan diverifikasi di server lewat get(), client tidak bisa membacanya.
+    match /membersPrivate/{uid} {
+      allow read: if masuk() && (request.auth.uid == uid || admin());
+      allow create: if masuk()
+        && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/revokedMembers/$(uid))
+        && (
+          admin()
+          || (
+            exists(/databases/$(database)/documents/settings/kodeUndangan)
+            && request.resource.data.kodeDipakai ==
+              get(/databases/$(database)/documents/settings/kodeUndangan).data.kode
+            && (!('berlakuSampai' in get(/databases/$(database)/documents/settings/kodeUndangan).data)
+              || get(/databases/$(database)/documents/settings/kodeUndangan).data.berlakuSampai > request.time)
+          )
+        );
+      allow delete: if admin() || (masuk() && request.auth.uid == uid);
+      allow update: if false;
+    }
+
+    // Akun yang dicabut admin: tidak bisa daftar ulang pakai kode yang sama.
+    match /revokedMembers/{uid} {
+      allow read, write: if admin();
+    }
+
+    // Pesan anonim: siapa pun boleh kirim, hanya admin yang boleh baca/ubah/hapus.
+    match /pesan/{id} {
+      allow create: if request.resource.data.isi is string
+        && request.resource.data.isi.size() > 0
+        && request.resource.data.isi.size() <= 500
+        && request.resource.data.dibaca == false
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if admin();
+    }
+
+    // Ruang obrolan publik: semua orang boleh membaca dan mengirim sebagai
+    // tamu dengan username pilihan (nama resmi dicegah di aplikasi dan
+    // pesannya bisa dihapus admin). Hanya admin yang boleh menghapus pesan.
+    match /obrolan/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.username is string
+        && request.resource.data.username.matches('^[A-Za-z0-9_]{3,20}$')
+        && !request.resource.data.username.matches('^[Aa][Dd][Mm][Ii][Nn]$|^[Oo][Ss][Ii][Ss]$|^[Mm][Pp][Kk]$|^[Gg][Uu][Rr][Uu]$|^[Pp][Ee][Nn][Gg][Uu][Rr][Uu][Ss]$|^[Rr][Ee][Ss][Mm][Ii]$|^[Oo][Ss][Ii][Ss][Mm][Pp][Kk]$')
+        && request.resource.data.isi is string
+        && request.resource.data.isi.size() > 0
+        && request.resource.data.isi.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.anggota is bool
+        && request.resource.data.authorUid is string
+        && request.resource.data.authorFoto is string
+        && request.resource.data.authorVerified is bool
+        && ((request.resource.data.anggota == true
+            && request.resource.data.authorVerified == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('verified', false))
+          || (request.resource.data.anggota == false
+            && request.resource.data.authorVerified == false))
+        && (!('namaTampil' in request.resource.data)
+          || (request.resource.data.namaTampil is string
+            && request.resource.data.namaTampil.size() <= 60))
+        && (!('roleLabel' in request.resource.data)
+          || (request.resource.data.roleLabel is string
+            && request.resource.data.roleLabel.size() <= 30))
+        && (request.resource.data.get('roleLabel', '') != 'Admin' || admin())
+        && masuk()
+        && (
+          (request.resource.data.anggota == true
+            && request.resource.data.authorUid == request.auth.uid
+            && request.resource.data.username == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('username', '')
+            && request.resource.data.authorFoto == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('foto', ''))
+          || (request.resource.data.anggota == false
+            && request.resource.data.authorUid == request.auth.uid)
+        );
+      allow update: if false;
+      allow delete: if admin();
+    }
+
+    match /anggota/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    match /proker/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    // Dokumentasi foto: publik boleh membaca, hanya admin yang boleh menulis.
+    match /dokumentasi/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    // Dokumen arsip: hanya anggota terdaftar/admin yang boleh membaca
+    // (mengunduh file / membuka link). Hanya admin yang boleh menulis.
+    // File asli disimpan di folder "dokumen" repo GitHub; entri link menunjuk ke Drive/luaran.
+    match /dokumen/{id} {
+      allow read: if masuk()
+        && (admin() || exists(/databases/$(database)/documents/members/$(request.auth.uid)));
+      allow write: if admin();
+    }
+
+    // Berita: publik baca. Anggota terdaftar/admin boleh menulis, penulis/admin boleh edit/hapus.
+    match /berita/{id} {
+      allow read: if true;
+      allow create: if masuk()
+        && (admin() || exists(/databases/$(database)/documents/members/$(request.auth.uid)))
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.judul is string
+        && request.resource.data.judul.size() > 0
+        && request.resource.data.judul.size() <= 100
+        && request.resource.data.isi is string
+        && request.resource.data.isi.size() > 0
+        && request.resource.data.isi.size() <= 1000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.authorNama == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('nama', '')
+        && request.resource.data.authorUsername == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('username', '')
+        && request.resource.data.authorFoto == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('foto', '')
+        && request.resource.data.authorRole == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('role', '')
+        && request.resource.data.authorVerified == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('verified', false);
+      allow delete: if admin() || (masuk() && resource.data.authorUid == request.auth.uid);
+      allow update: if (admin() || (masuk() && resource.data.authorUid == request.auth.uid))
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['judul', 'kategori', 'isi', 'gambar'])
+        && request.resource.data.judul is string
+        && request.resource.data.judul.size() > 0
+        && request.resource.data.judul.size() <= 100
+        && request.resource.data.isi is string
+        && request.resource.data.isi.size() > 0
+        && request.resource.data.isi.size() <= 1000;
+    }
+  }
+}
