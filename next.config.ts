@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
-import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
-initOpenNextCloudflareForDev();
+// Hanya init binder Cloudflare saat `next dev`. Di build/produksi (Vercel)
+// tidak perlu, dan kalau ikut jalan malah memicu lock SQLite workerd.
+if (process.env.NODE_ENV === "development") {
+  void import("@opennextjs/cloudflare").then(({ initOpenNextCloudflareForDev }) => {
+    initOpenNextCloudflareForDev();
+  });
+}
 
 const nextConfig: NextConfig = {
   images: {

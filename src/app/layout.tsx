@@ -26,8 +26,21 @@ export const metadata: Metadata = {
     siteName: "OSIS & MPK SMA YAS Sindangkerta",
     title: "OSIS & MPK SMA YAS Sindangkerta",
     description: DESKRIPSI,
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "OSIS & MPK SMA YAS Sindangkerta",
+      },
+    ],
   },
-  twitter: { card: "summary_large_image" },
+  twitter: {
+    card: "summary_large_image",
+    title: "OSIS & MPK SMA YAS Sindangkerta",
+    description: DESKRIPSI,
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
